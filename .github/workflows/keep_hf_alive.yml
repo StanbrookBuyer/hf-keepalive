@@ -1,4 +1,4 @@
-name: keep malaise trap space alive
+name: keep hf spaces alive
 
 on:
   schedule:
@@ -8,15 +8,24 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        space:
+          - url: "https://rstanbrook-malaisetrap.hf.space"
+            name: "MalaiseTrap"
+          - url: "https://rstanbrook-rancher.hf.space"
+            name: "RancheR"
+          - url: "https://rstanbrook-t-test-app.hf.space"
+            name: "T-test-App"
     steps:
-      - name: ping malaise trap space
+      - name: ping ${{ matrix.space.name }}
         run: |
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://rstanbrook-malaisetrap.hf.space")
-          echo "Response status: $STATUS"
+            "${{ matrix.space.url }}")
+          echo "${{ matrix.space.name }} responded with status: $STATUS"
           if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
-            echo "Space is awake."
+            echo "${{ matrix.space.name }} is awake."
           else
-            echo "Unexpected status code: $STATUS"
+            echo "Unexpected status from ${{ matrix.space.name }}: $STATUS"
             exit 1
           fi
