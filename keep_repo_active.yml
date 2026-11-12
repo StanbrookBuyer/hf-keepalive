@@ -1,25 +1,35 @@
-name: keep repo active
+name: keep hf spaces alive
 
 on:
   schedule:
-    - cron: '0 9 1 */2 *'   # 9am UTC on the 1st of every other month (~60 days)
-  workflow_dispatch:          # allow manual trigger
+    - cron: '0 */10 * * *'   # every 10 hours (UTC)
+  workflow_dispatch:           # allow manual trigger from Actions tab
 
 jobs:
-  bump:
+  ping:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write         # needed to push a commit
-
+    strategy:
+      fail-fast: false         # one failing Space won't cancel the others
+      matrix:
+        space:
+          - url: "https://rstanbrook-malaisetrap.hf.space"
+            name: "MalaiseTrap"
+          - url: "https://rstanbrook-rancher.hf.space"
+            name: "RancheR"
+          - url: "https://rstanbrook-t-test-app.hf.space"
+            name: "T-test-App"
+          - url: "https://rstanbrook-dung-beetle-id.hf.space"
+            name: "dung-beetle-id"
     steps:
-      - name: checkout repo
-        uses: actions/checkout@v4
-
-      - name: make a keep-alive commit
+      - name: ping ${{ matrix.space.name }}
         run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          echo "keep-alive: $(date -u +%Y-%m-%dT%H:%M:%SZ)" > .keepalive
-          git add .keepalive
-          git commit -m "chore: keep repo active [skip ci]"
-          git push
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            --max-time 90 --retry 2 --retry-delay 10 \
+            "${{ matrix.space.url }}")
+          echo "${{ matrix.space.name }} responded with status: $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
+            echo "${{ matrix.space.name }} is awake."
+          else
+            echo "Unexpected status from ${{ matrix.space.name }}: $STATUS"
+            exit 1
+          fi
